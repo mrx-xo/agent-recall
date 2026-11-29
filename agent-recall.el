@@ -2946,9 +2946,6 @@ Only shows transcripts that have resolvable session IDs."
                                              (agent-recall--label-suffix session-id))))
                        ;; Short dates make display strings collide; the
                        ;; property, not the string, identifies the file.
-                       ;; The first four fields follow the Browse record
-                       ;; shape so `agent-recall--sort-transcript-records'
-                       ;; can order them.
                        (push (list (propertize display 'agent-recall-file file)
                                    file ts project session-id preview)
                              resumable))))))
@@ -2961,7 +2958,7 @@ Only shows transcripts that have resolvable session IDs."
                        (lambda (string pred action)
                          (if (eq action 'metadata)
                              `(metadata
-                               ;; Keep `agent-recall-browse-sort' order rather
+                               ;; Use `agent-recall-browse-sort' for ordering
                                ;; than letting the UI sort display strings.
                                (display-sort-function . identity)
                                (cycle-sort-function . identity)
@@ -2969,6 +2966,7 @@ Only shows transcripts that have resolvable session IDs."
                                 . ,(lambda (candidate)
                                      (when-let* ((entry (assoc candidate resumable)))
                                        (agent-recall--candidate-description
+					;; file + preview
                                         (nth 1 entry) (nth 5 entry))))))
                            (complete-with-action
                             action (mapcar #'car resumable) string pred)))
