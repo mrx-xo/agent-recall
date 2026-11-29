@@ -742,5 +742,35 @@ another window.  The activation step must not restore the origin."
               (should-not (memq (window-buffer) (list current older))))))
       (mapc #'kill-buffer (list normal older current)))))
 
+(ert-deftest test-picker-resume-follows-browse-sort ()
+  "Resume candidates follow `agent-recall-browse-sort' and pin that order."
+  (agent-recall-test--with-files ((early "early.md") (mid "mid.md") (late "late.md"))
+    (let ((agent-recall--index (make-hash-table :test 'equal))
+          (agent-recall--index-loaded-p t)
+          (agent-recall-browse-sort 'date-desc)
+          (agent-recall-show-provider-icons nil)
+          candidates sort-fn resumed)
+      ;; Insert out of order so hash order can't pass by accident.
+      (dolist (row `((,mid "2026-11-15-10-00-00" "id-mid")
+                     (,early "2026-11-01-10-00-00" "id-early")
+                     (,late "2026-11-29-10-00-00" "id-late")))
+        (puthash (nth 0 row)
+                 (list :project "p" :timestamp (nth 1 row)
+                       :session-id (nth 2 row) :preview "hi")
+                 agent-recall--index))
+      (cl-letf (((symbol-function 'completing-read)
+                 (lambda (_prompt collection &rest _)
+                   (setq candidates (all-completions "" collection)
+                         sort-fn (alist-get 'display-sort-function
+                                            (cdr (funcall collection "" nil 'metadata))))
+                   (car candidates)))
+                ((symbol-function 'agent-recall--start-resume)
+                 (lambda (session-id _file) (setq resumed session-id))))
+        (agent-recall-resume))
+      (should (eq sort-fn 'identity))
+      (should (equal (mapcar #'agent-recall--candidate-file candidates)
+                     (list late mid early)))
+      (should (equal resumed "id-late")))))
+
 (provide 'test-picker-navigation)
 ;;; test-picker-navigation.el ends here
