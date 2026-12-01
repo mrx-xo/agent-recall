@@ -2947,21 +2947,27 @@ Only shows transcripts that have resolvable session IDs."
                        ;; Short dates make display strings collide; the
                        ;; property, not the string, identifies the file.
                        (push (list (propertize display 'agent-recall-file file)
-                                   file session-id preview)
+                                   file ts project session-id preview)
                              resumable))))))
              agent-recall--index)
     (unless resumable
       (user-error "No resumable transcripts found.  Try `agent-recall-backfill' first"))
+    (setq resumable (agent-recall--sort-transcript-records resumable))
     (let* ((selection (completing-read
                        "Resume session: "
                        (lambda (string pred action)
                          (if (eq action 'metadata)
                              `(metadata
+                               ;; Use `agent-recall-browse-sort' for ordering
+                               ;; than letting the UI sort display strings.
+                               (display-sort-function . identity)
+                               (cycle-sort-function . identity)
                                (annotation-function
                                 . ,(lambda (candidate)
                                      (when-let* ((entry (assoc candidate resumable)))
                                        (agent-recall--candidate-description
-                                        (nth 1 entry) (nth 3 entry))))))
+					;; file + preview
+                                        (nth 1 entry) (nth 5 entry))))))
                            (complete-with-action
                             action (mapcar #'car resumable) string pred)))
                        nil t))
@@ -2971,7 +2977,7 @@ Only shows transcripts that have resolvable session IDs."
                       ;; properties from the returned string.
                       (assoc selection resumable)))
            (file (nth 1 entry))
-           (session-id (nth 2 entry)))
+           (session-id (nth 4 entry)))
       (when session-id
         (agent-recall--start-resume session-id file)))))
 
