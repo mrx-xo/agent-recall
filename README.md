@@ -1,6 +1,7 @@
 # Agent Recall
 
 [![MELPA](https://melpa.org/packages/agent-recall-badge.svg)](https://melpa.org/#/agent-recall)
+[![Ko-fi](https://img.shields.io/badge/Ko--fi-support-FF5E5B?logo=ko-fi&logoColor=white)](https://ko-fi.com/mrxdev)
 
 Search, browse, and resume [agent-shell](https://github.com/xenodium/agent-shell) conversation transcripts.
 
@@ -559,3 +560,7 @@ CI runs the suite both ways on Emacs 29.1, 29.4, and 30.1, alongside package-lin
 checkdoc, and strict compilation of both Lisp modules. The three real-minibuffer
 tests in `test/test-picker-integration.el` require interactive Emacs and are
 skipped in batch mode.
+
+## Support
+
+If agent-recall saves you time, you can buy me a coffee on [Ko-fi](https://ko-fi.com/mrxdev).
