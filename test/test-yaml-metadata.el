@@ -185,7 +185,7 @@
       (should (equal before (with-temp-buffer (insert-file-contents file) (buffer-string)))))))
 
 (ert-deftest recall-yaml-resume-keeps-replayed-history-out-of-archive ()
-  "Attaching at init-session must not duplicate the restored conversation."
+  "Attach after replay, preserving archived history and appending new turns."
   (dolist (verbosity '(full first-last last))
     (agent-recall-yaml-test--with-file ""
       (let ((before (with-temp-buffer (insert-file-contents file) (buffer-string)))
@@ -222,12 +222,12 @@
                      (lambda (&rest args) (ert-fail args))))
             (agent-shell--finalize-session-init
              :on-session-init (lambda ()
+                                ;; Keep the archive detached even when newer
+                                ;; agent-shell suppresses replay writes itself.
+                                (should (equal fresh agent-shell--transcript-file))
                                 (agent-shell--render-pending-restore agent-shell--state))))
           (should (equal before (with-temp-buffer (insert-file-contents file) (buffer-string))))
           (should (equal file agent-shell--transcript-file))
-          (should (with-temp-buffer
-                    (insert-file-contents fresh)
-                    (search-forward "OLD PROMPT" nil t)))
           (agent-shell--append-transcript :text "NEW PROMPT\n" :file-path agent-shell--transcript-file)
           (should (equal (concat before "NEW PROMPT\n")
                          (with-temp-buffer (insert-file-contents file) (buffer-string)))))))))
