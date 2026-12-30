@@ -801,10 +801,11 @@ Writes to a temporary file then renames to `agent-recall-index-file'."
 
 (defun agent-recall--index-add (file &optional session-id)
   "Add transcript FILE to the index with optional SESSION-ID.
-Derives project name, directory, and timestamp from the file path.
+Resolve symlinks before deriving metadata and using FILE as the index key.
 Extracts a preview from the file content.  Saves the index to disk."
   (agent-recall--index-ensure)
-  (let* ((dir (file-name-directory file))
+  (let* ((file (file-truename file))
+         (dir (file-name-directory file))
          (project (agent-recall--project-name dir))
          (basename (file-name-sans-extension (file-name-nondirectory file)))
          (preview (when (file-exists-p file)
@@ -832,11 +833,22 @@ exists, sets an empty hash-table and notifies the user."
         (message "No transcript index found.  Run M-x agent-recall-reindex to build one.")))))
 
 (defun agent-recall--index-dirs ()
-  "Return a deduplicated list of transcript directories from the index."
+  "Return deduplicated, canonical transcript directories from the index.
+Resolve aliases in older indexes before rebuilding search links.  Skip
+unresolvable paths and directories inside the generated search directory,
+without removing their saved metadata."
   (agent-recall--index-ensure)
-  (let ((dirs (make-hash-table :test 'equal)))
+  (let ((search-dir (file-name-as-directory
+                     (file-truename
+                      (expand-file-name "search" (file-name-directory agent-recall-index-file)))))
+        (dirs (make-hash-table :test 'equal)))
     (maphash (lambda (_file entry)
-               (puthash (plist-get entry :dir) t dirs))
+               ;; A symlink cycle raises `error', not `file-error'.
+               (when-let* ((dir (condition-case nil
+                                   (file-truename (plist-get entry :dir))
+                                 (error nil))))
+                 (unless (string-prefix-p search-dir (file-name-as-directory dir))
+                   (puthash (directory-file-name dir) t dirs))))
              agent-recall--index)
     (hash-table-keys dirs)))
 
@@ -1406,16 +1418,18 @@ created outside of agent-shell sessions tracked by the hook."
     (setq project-count (length dirs))
     ;; Index transcript files from discovered directories
     (dolist (dir dirs)
-      (let ((project (agent-recall--project-name dir))
-            (files (agent-recall--list-transcript-files dir)))
+      (let* ((dir (file-truename dir))
+             (project (agent-recall--project-name dir))
+             (files (agent-recall--list-transcript-files dir)))
         (dolist (file files)
-          (let* ((basename (file-name-sans-extension (file-name-nondirectory file)))
+          (let* ((file (file-truename file))
+                 (basename (file-name-sans-extension (file-name-nondirectory file)))
                  (preview (agent-recall--transcript-preview file))
                  (session-id (agent-recall--resolve-session-id file))
                  (title (agent-recall--read-session-title file)))
             (puthash file
                      (list :project project
-                           :dir (directory-file-name dir)
+                           :dir (directory-file-name (file-name-directory file))
                            :timestamp basename
                            :session-id session-id
                            :agent (agent-recall--read-agent-name file)
@@ -1425,13 +1439,14 @@ created outside of agent-shell sessions tracked by the hook."
             (cl-incf file-count)))))
     ;; Index extra transcript directories (e.g. org-mode transcripts)
     (dolist (entry agent-recall-extra-transcript-dirs)
-      (let* ((dir (expand-file-name (plist-get entry :dir)))
+      (let* ((dir (file-truename (plist-get entry :dir)))
              (fixed-project (plist-get entry :project)))
         (when (file-directory-p dir)
           (cl-incf project-count)
           (let ((files (agent-recall--list-transcript-files dir)))
             (dolist (file files)
-              (let* ((project (or fixed-project
+              (let* ((file (file-truename file))
+                     (project (or fixed-project
                                   (agent-recall--project-name-from-file file)))
                      (basename (file-name-sans-extension
                                 (file-name-nondirectory file)))
@@ -1440,7 +1455,7 @@ created outside of agent-shell sessions tracked by the hook."
                      (title (agent-recall--read-session-title file)))
                 (puthash file
                          (list :project project
-                               :dir (directory-file-name dir)
+                               :dir (directory-file-name (file-name-directory file))
                                :timestamp basename
                                :session-id session-id
                                :agent (agent-recall--read-agent-name file)

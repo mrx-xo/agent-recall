@@ -157,6 +157,16 @@ which transcript extensions to search.
 Missing indexed directories are skipped when rebuilding the search links;
 their saved index metadata is retained if they become available again.
 
+Transcript paths are stored with symlinks resolved, so indexing a transcript
+visited through a search link updates its original entry. When reading older
+indexes, search resolves valid directory aliases and skips cyclic paths or
+directories inside its generated search storage.
+
+If an older version left duplicate entries or cyclic search links, run
+`M-x agent-recall-reindex` after upgrading. This rebuilds the index and search
+links from `agent-recall-search-paths` and `agent-recall-extra-transcript-dirs`.
+Those settings must point to the original transcript locations.
+
 #### Session tracking
 
 To automatically embed session IDs in new transcripts (enabling instant resume):
